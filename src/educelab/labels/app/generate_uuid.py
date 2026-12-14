@@ -34,7 +34,7 @@ def main():
 
     # Open file
     with Path(args.output).open("w") as f:
-        f.write("epc,qr,readable-l1,readable-l2\n")
+        f.write("epc,qr,readable-l1,readable-l2,index\n")
         # Write rows
         for i in range(start, end):
             idx = f"{i:0{args.padding}}"
@@ -42,7 +42,7 @@ def main():
             epc_data = qr_data = uuid_obj.hex.upper()
             l1 = f"{args.domain}.{args.entity}.{args.project}.{idx}"
             l2 = str(uuid_obj)
-            f.write(f"{epc_data},{qr_data},{l1},{l2}\n")
+            f.write(f"{epc_data},{qr_data},{l1},{l2},{idx}\n")
 
 
 if __name__ == "__main__":
