@@ -1,7 +1,7 @@
 import argparse
-from pathlib import Path
 import csv
 import math
+from pathlib import Path
 
 import qrcode
 from PIL import Image, ImageDraw, ImageFont
@@ -11,17 +11,34 @@ from PIL import Image, ImageDraw, ImageFont
 QR_GEN = qrcode.QRCode(box_size=15)
 
 
-def create_label(width: int, height: int, qr: str, l1: str, l2: str, font: ImageFont = ImageFont.truetype('Courier', 80)) -> Image:
+def _default_font(size: int = 80) -> ImageFont.FreeTypeFont:
+    # Courier ships with macOS but not Linux or Windows; fall back to Pillow's font
+    try:
+        return ImageFont.truetype("Courier", size)
+    except OSError:
+        return ImageFont.load_default(size=size)
+
+
+def create_label(
+    width: int,
+    height: int,
+    qr: str,
+    l1: str,
+    l2: str,
+    font: ImageFont.FreeTypeFont | None = None,
+) -> Image.Image:
+    if font is None:
+        font = _default_font()
     qr_pad = 0
     line_spacing = 40
 
     # setup label image
-    label = Image.new('L', (width, height), color=255)
+    label = Image.new("L", (width, height), color=255)
 
     # add QR code
     QR_GEN.add_data(qr)
     QR_GEN.make(fit=True)
-    code_img = QR_GEN.make_image()
+    code_img = QR_GEN.make_image().get_image()
     QR_GEN.clear()
     y_offset = int((height - code_img.size[1]) / 2)
     label.paste(code_img, (qr_pad, y_offset))
@@ -53,16 +70,20 @@ def create_label(width: int, height: int, qr: str, l1: str, l2: str, font: Image
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--input', '-i', type=str, required=True, help="Input CSV file path")
-    parser.add_argument('--output', '-o', type=str, help="Output directory")
-    parser.add_argument('--file-prefix', '-p', type=str, default='', help='Prefix for generated files')
+    parser.add_argument(
+        "--input", "-i", type=str, required=True, help="Input CSV file path"
+    )
+    parser.add_argument("--output", "-o", type=str, help="Output directory")
+    parser.add_argument(
+        "--file-prefix", "-p", type=str, default="", help="Prefix for generated files"
+    )
     args = parser.parse_args()
 
     # Get output dir
     if args.output is not None:
         output_dir = Path(args.output)
     else:
-        output_dir = Path('qrcodes/')
+        output_dir = Path("qrcodes/")
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # Read the CSV
@@ -74,13 +95,13 @@ def main():
     label_h_in = 3 / 4
     label_w_in = 4
     ppi = 600
-    label_h = int(math.ceil(ppi * label_h_in))
-    label_w = int(math.ceil(ppi * label_w_in))
+    label_h = math.ceil(ppi * label_h_in)
+    label_w = math.ceil(ppi * label_w_in)
 
     # Label sheet parameters
-    sheet_width = int(math.ceil(8.5 * ppi))
-    sheet_height = int(math.ceil(11 * ppi))
-    label_pad = int(math.ceil(0.1 * ppi))
+    sheet_width = math.ceil(8.5 * ppi)
+    sheet_height = math.ceil(11 * ppi)
+    label_pad = math.ceil(0.1 * ppi)
     labels_x = sheet_width // (label_w + label_pad)
     labels_y = sheet_height // (label_h + label_pad)
     label_offset_x = label_w + label_pad
@@ -92,10 +113,16 @@ def main():
     x_index = 0
     y_index = 0
     sheet_idx = 0
-    sheet = Image.new('L', (sheet_width, sheet_height), color=245)
-    for idx, entry in enumerate(data):
+    sheet = Image.new("L", (sheet_width, sheet_height), color=245)
+    for entry in data:
         # create label image
-        label = create_label(width=label_w, height=label_h, qr=entry['qr'], l1=entry['readable-l1'], l2=entry['readable-l2'])
+        label = create_label(
+            width=label_w,
+            height=label_h,
+            qr=entry["qr"],
+            l1=entry["readable-l1"],
+            l2=entry["readable-l2"],
+        )
 
         # paste label into sheet
         x_pos = int(start_x + x_index * label_offset_x)
@@ -109,14 +136,22 @@ def main():
             y_index += 1
         if y_index == labels_y:
             y_index = 0
-            sheet.save(output_dir / f'{args.file_prefix}{sheet_idx:03}.tif', dpi=(ppi, ppi), compression='tiff_lzw')
+            sheet.save(
+                output_dir / f"{args.file_prefix}{sheet_idx:03}.tif",
+                dpi=(ppi, ppi),
+                compression="tiff_lzw",
+            )
             sheet_idx += 1
-            sheet = Image.new('L', (sheet_width, sheet_height), color=245)
+            sheet = Image.new("L", (sheet_width, sheet_height), color=245)
 
     # save last sheet if not full
     if x_index != 0 or y_index != 0:
-        sheet.save(output_dir / f'{args.file_prefix}{sheet_idx:03}.tif', dpi=(ppi, ppi), compression='tiff_lzw')
+        sheet.save(
+            output_dir / f"{args.file_prefix}{sheet_idx:03}.tif",
+            dpi=(ppi, ppi),
+            compression="tiff_lzw",
+        )
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
