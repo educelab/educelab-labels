@@ -29,12 +29,12 @@ import uuid
 
 # Project and sample configuration
 padding = 5
-project = 'foo'
-idx = f'{1:0{padding}}'
+project = "foo"
+idx = f"{1:0{padding}}"
 
 # UUID generation
-domain = uuid.uuid5(uuid.NAMESPACE_DNS, 'edu.uky')
-entity = uuid.uuid5(domain, 'educelab')
+domain = uuid.uuid5(uuid.NAMESPACE_DNS, "edu.uky")
+entity = uuid.uuid5(domain, "educelab")
 project = uuid.uuid5(entity, project)
 uuid = uuid.uuid5(project, idx)
 ```
