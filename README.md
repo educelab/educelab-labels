@@ -1,11 +1,11 @@
-# EduceLab Sample Labels
+# EduceLab Labels
 
 Scripts for generating human-readable sample IDs, UUIDs, and label sheets for
 use during imaging projects.
 
 ## Installation
 ```shell
-pip install git+https://github.com/educelab/sample-labels.git
+pip install git+https://github.com/educelab/educelab-labels.git
 ```
 
 This installs two commands: `el-gen-uuids` and `el-gen-labels`.

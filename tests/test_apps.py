@@ -4,7 +4,7 @@ import uuid
 
 from PIL import Image
 
-from educelab.sample_labels.app import generate_labels, generate_uuid
+from educelab.labels.app import generate_labels, generate_uuid
 
 
 def run(monkeypatch, module, *args):

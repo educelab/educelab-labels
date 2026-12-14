@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "educelab-sample-labels"
+name = "educelab-labels"
 version = "0.1.0"
 description = "Generate sample IDs, UUIDs, and printable label sheets for imaging projects"
 readme = "README.md"
@@ -23,12 +23,12 @@ classifiers = [
 dependencies = ["Pillow>=10.1", "qrcode>=7.4"]
 
 [project.urls]
-Homepage = "https://github.com/educelab/sample-labels"
-Repository = "https://github.com/educelab/sample-labels"
+Homepage = "https://github.com/educelab/educelab-labels"
+Repository = "https://github.com/educelab/educelab-labels"
 
 [project.scripts]
-el-gen-uuids = "educelab.sample_labels.app.generate_uuid:main"
-el-gen-labels = "educelab.sample_labels.app.generate_labels:main"
+el-gen-uuids = "educelab.labels.app.generate_uuid:main"
+el-gen-labels = "educelab.labels.app.generate_labels:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]
