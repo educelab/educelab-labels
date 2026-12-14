@@ -3,7 +3,7 @@ import sys
 
 import numpy as np
 import pytest
-from educelab.devices.errors import DeviceTimeout, PrintError
+from educelab.devices.errors import DeviceTimeout, NotConnected, PrintError
 from educelab.devices.printers import CutMode, Media, SimulatedPrinter
 from PIL import Image
 
@@ -291,6 +291,65 @@ def test_print_timeout_names_batch_start(monkeypatch, ids):
     monkeypatch.setattr(printer, "_print", stall)
     use_printer(monkeypatch, printer)
     with pytest.raises(SystemExit, match=r"(?s)Check the tape.*--from 00001"):
+        run(monkeypatch, print_labels, "-i", ids)
+
+
+def fail_batch(monkeypatch, printer, number, error):
+    """Make ``printer`` raise ``error`` on batch ``number``, counting from 1."""
+    calls = iter(range(1, 1000))
+
+    def fail(*args, **kwargs):
+        if next(calls) == number:
+            raise error
+
+    monkeypatch.setattr(printer, "_print", fail)
+    return use_printer(monkeypatch, printer)
+
+
+@pytest.mark.parametrize(
+    ("options", "printed", "resume"),
+    [
+        (["--only", "3,7,12", "--batch-size", "2"], 1, "--only 00007,00012"),
+        (["--from", "10", "--to", "20"], 5, "--from 00015 --to 20"),
+    ],
+)
+def test_print_error_resume_keeps_selection(monkeypatch, ids, options, printed, resume):
+    fail_batch(monkeypatch, SimulatedPrinter(TAPE_12), 1, PrintError("jam", printed))
+    with pytest.raises(SystemExit, match=f"Resume with {resume}$"):
+        run(monkeypatch, print_labels, "-i", ids, *options)
+
+
+def test_print_lost_connection_names_batch(monkeypatch, ids):
+    fail_batch(monkeypatch, SimulatedPrinter(TAPE_12), 2, NotConnected("unplugged"))
+    with pytest.raises(SystemExit, match=r"(?s)batch 2 \(unplugged\).*--from 00011$"):
+        run(monkeypatch, print_labels, "-i", ids)
+
+
+def test_print_tape_swapped_between_batches(monkeypatch, ids):
+    printer = SimulatedPrinter(TAPE_18)
+    first_batch = printer._print
+
+    def swap_tape(*args, **kwargs):
+        first_batch(*args, **kwargs)
+        printer.load(TAPE_12)
+
+    monkeypatch.setattr(printer, "_print", swap_tape)
+    use_printer(monkeypatch, printer)
+    with pytest.raises(SystemExit, match=r"before batch 2.*--from 00011$"):
+        run(monkeypatch, print_labels, "-i", ids)
+
+
+@pytest.mark.parametrize(
+    ("pyusb", "message"),
+    [(None, "pip install 'educelab-labels\\[printer\\]'"), (object(), "no libusb")],
+)
+def test_print_missing_usb(monkeypatch, ids, pyusb, message):
+    def missing(serial):
+        raise ImportError("no libusb")
+
+    monkeypatch.setattr(print_labels, "_open_printer", missing)
+    monkeypatch.setattr(print_labels, "find_spec", lambda name: pyusb)
+    with pytest.raises(SystemExit, match=message):
         run(monkeypatch, print_labels, "-i", ids)
 
 

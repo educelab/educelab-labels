@@ -2,6 +2,7 @@
 
 import argparse
 import sys
+from importlib.util import find_spec
 
 import numpy as np
 
@@ -23,7 +24,7 @@ def _open_printer(serial_number: str | None):
 
 def main():
     try:
-        from educelab.devices.errors import DeviceError, DeviceTimeout, PrintError
+        from educelab.devices.errors import DeviceError, PrintError
         from educelab.devices.printers import CutMode
     except ImportError:
         sys.exit(EXTRA_MISSING)
@@ -128,18 +129,39 @@ def main():
                     )
                     later = rows[done + e.printed :]
                     if later:
-                        msg += f" Resume with --from {later[0]['index']}"
+                        msg += f" Resume with {_resume(args, later)}"
                     sys.exit(msg)
-                except DeviceTimeout as e:
+                except ValueError as e:
+                    # The printer checks the tape again for every batch
                     sys.exit(
-                        f"The printer stopped responding during batch {number} ({e}). "
-                        "Check the tape to see which labels printed. The earliest "
-                        f"safe place to resume is --from {first}"
+                        f"The tape changed before batch {number} ({e}). Nothing in "
+                        f"that batch printed. Resume with {_resume(args, rows[done:])}"
+                    )
+                except DeviceError as e:
+                    # A timeout or lost connection: how much printed is unknown
+                    sys.exit(
+                        f"Printing failed during batch {number} ({e}). Check the "
+                        "tape to see which labels printed. The earliest safe place "
+                        f"to resume is {_resume(args, rows[done:])}"
                     )
                 done += len(batch)
             print(f"Printed {done} labels")
+    except ImportError as e:
+        if find_spec("usb") is None:
+            sys.exit(EXTRA_MISSING)
+        sys.exit(str(e))  # libusb is missing, which no Python extra installs
     except DeviceError as e:
         sys.exit(str(e))
+
+
+def _resume(args: argparse.Namespace, remaining: list[dict]) -> str:
+    """The selection options that print ``remaining`` and nothing else."""
+    if args.only is not None:
+        return "--only " + ",".join(row["index"] for row in remaining)
+    hint = f"--from {remaining[0]['index']}"
+    if args.last is not None:
+        hint += f" --to {args.last}"
+    return hint
 
 
 def _center(label: np.ndarray, height: int) -> np.ndarray:
