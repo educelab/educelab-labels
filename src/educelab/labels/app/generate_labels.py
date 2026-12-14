@@ -1,22 +1,16 @@
 import argparse
-import csv
 import math
 from pathlib import Path
 
 import qrcode
 from PIL import Image, ImageDraw, ImageFont
 
+from educelab.labels._font import default_font
+from educelab.labels.app import _common
+
 # Setup qr code generator
 # 495x495
 QR_GEN = qrcode.QRCode(box_size=15)
-
-
-def _default_font(size: int = 80) -> ImageFont.FreeTypeFont:
-    # Courier ships with macOS but not Linux or Windows; fall back to Pillow's font
-    try:
-        return ImageFont.truetype("Courier", size)
-    except OSError:
-        return ImageFont.load_default(size=size)
 
 
 def create_label(
@@ -28,7 +22,7 @@ def create_label(
     font: ImageFont.FreeTypeFont | None = None,
 ) -> Image.Image:
     if font is None:
-        font = _default_font()
+        font = default_font(80)
     qr_pad = 0
     line_spacing = 40
 
@@ -69,7 +63,9 @@ def create_label(
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(
+        description="Draw sample labels from a Sample List (made by el-gen-uuids)."
+    )
     parser.add_argument(
         "--input", "-i", type=str, required=True, help="Input CSV file path"
     )
@@ -77,7 +73,28 @@ def main():
     parser.add_argument(
         "--file-prefix", "-p", type=str, default="", help="Prefix for generated files"
     )
+    parser.add_argument(
+        "--format",
+        choices=["sheets", "tape"],
+        default="sheets",
+        help="sheets (default): 8.5x11 inch Label Sheets as TIFFs. tape: one PNG "
+        "per sample, named by sample index, exactly as el-print-labels prints it",
+    )
+    _common.add_selection_options(parser)
+    _common.add_height_options(parser, " For --format tape only (default 112 dots).")
+    _common.add_qr_option(parser)
     args = parser.parse_args()
+    if args.format != "tape" and (
+        _common.height_given(args)
+        or _common.resolution_given(args)
+        or args.qr_dots is not None
+    ):
+        parser.error(
+            "height, resolution and --qr-dots options apply only to --format tape"
+        )
+
+    rows = _common.read_sample_list(args.input)
+    rows = _common.select_samples(parser, args, rows)
 
     # Get output dir
     if args.output is not None:
@@ -86,11 +103,25 @@ def main():
         output_dir = Path("qrcodes/")
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Read the CSV
-    with Path(args.input).open() as csvfile:
-        reader = csv.DictReader(csvfile)
-        data = [row for row in reader]
+    if args.format == "tape":
+        _write_tape(rows, args, output_dir)
+    else:
+        _write_sheets(rows, output_dir, args.file_prefix)
 
+
+def _write_tape(rows: list[dict], args: argparse.Namespace, output_dir: Path) -> None:
+    ppi = _common.ppi(args)
+    height = _common.height_dots(args, ppi) or _common.DEFAULT_HEIGHT_DOTS
+    for row, label in zip(
+        rows, _common.draw_tape_labels(rows, height, args.qr_dots), strict=True
+    ):
+        # Inverted, because True is ink and Pillow draws True as white
+        Image.fromarray(~label).save(
+            output_dir / f"{args.file_prefix}{row['index']}.png", dpi=(ppi, ppi)
+        )
+
+
+def _write_sheets(data: list[dict], output_dir: Path, prefix: str) -> None:
     # Label parameters
     label_h_in = 3 / 4
     label_w_in = 4
@@ -137,7 +168,7 @@ def main():
         if y_index == labels_y:
             y_index = 0
             sheet.save(
-                output_dir / f"{args.file_prefix}{sheet_idx:03}.tif",
+                output_dir / f"{prefix}{sheet_idx:03}.tif",
                 dpi=(ppi, ppi),
                 compression="tiff_lzw",
             )
@@ -147,7 +178,7 @@ def main():
     # save last sheet if not full
     if x_index != 0 or y_index != 0:
         sheet.save(
-            output_dir / f"{args.file_prefix}{sheet_idx:03}.tif",
+            output_dir / f"{prefix}{sheet_idx:03}.tif",
             dpi=(ppi, ppi),
             compression="tiff_lzw",
         )

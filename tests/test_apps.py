@@ -27,6 +27,7 @@ def test_generate_uuid(monkeypatch, tmp_path):
         "qr": expected.hex.upper(),
         "readable-l1": "edu.uky.educelab.foo.00001",
         "readable-l2": str(expected),
+        "index": "00001",
     }
 
 
