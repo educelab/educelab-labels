@@ -1,18 +1,22 @@
 # EduceLab Labels
 
+[![Tests](https://github.com/educelab/educelab-labels/actions/workflows/tests.yml/badge.svg)](https://github.com/educelab/educelab-labels/actions/workflows/tests.yml)
+[![PyPI](https://img.shields.io/pypi/v/educelab-labels)](https://pypi.org/project/educelab-labels/)
+
 Scripts for generating human-readable sample IDs, UUIDs, and label sheets for
 use during imaging projects.
 
 ## Installation
+Install from PyPI:
 ```shell
-pip install git+https://github.com/educelab/educelab-labels.git
+pip install educelab-labels
 ```
 
 This installs two commands: `el-gen-uuids` and `el-gen-labels`. To print labels
 on a Brother PT-1950/1960 tape printer with a third command, `el-print-labels`,
 install the `printer` extra:
 ```shell
-pip install "educelab-labels[printer] @ git+https://github.com/educelab/educelab-labels.git"
+pip install "educelab-labels[printer]"
 ```
 The printer is driven over USB by
 [educelab-devices](https://github.com/educelab/educelab-devices), which needs
@@ -63,7 +67,7 @@ To track samples during an imaging session, EduceLab uses sample labels
 containing each sample's project specific ID, UUID, and UUID encoded as a QR
 code:
 
-![Example sample label](docs/example-label.png)
+![Example sample label](https://raw.githubusercontent.com/educelab/educelab-labels/main/docs/example-label.png)
 
 These labels are designed to be printed as stickers, affixed to a 5"x0.85"
 card stock, and inserted into the designated slot in the EduceLab sample
@@ -147,3 +151,28 @@ With uv:
 uv run pytest
 uv run ruff check . && uv run ruff format .
 ```
+
+To install the latest development version from GitHub instead:
+```shell
+pip install git+https://github.com/educelab/educelab-labels.git
+```
+
+## Releasing
+Pushing a `vX.Y.Z` tag publishes that release to PyPI through
+`.github/workflows/publish.yml`, using PyPI trusted publishing (no API token).
+
+1. Bump `version` in `pyproject.toml` and merge it to `main` through a PR.
+2. Tag the merge commit and push the tag:
+   ```shell
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
+   ```
+
+The workflow fails without publishing if the tag doesn't match the version in
+`pyproject.toml`. Running it by hand from the Actions tab builds the
+distributions without publishing them.
+
+Publishing needs a one-time setup: a trusted publisher for `educelab-labels`
+on PyPI (owner `educelab`, repository `educelab-labels`, workflow
+`publish.yml`, environment `pypi`), and a `pypi` environment in the GitHub
+repository's settings.
