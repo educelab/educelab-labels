@@ -2,11 +2,11 @@
 
 import numpy as np
 import qrcode
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 from educelab.labels._font import default_font
 
-__all__ = ["tape_label"]
+__all__ = ["center_on_tape", "tape_label"]
 
 # (dots per module, quiet zone across the tape, quiet zone along it), in modules,
 # largest first. A phone read Sample UUIDs at all three sizes on the PT-1950. The
@@ -18,12 +18,7 @@ TEXT_SIZE = 24 / 112
 
 
 def tape_label(
-    qr: str,
-    l1: str,
-    l2: str,
-    height: int,
-    font: ImageFont.FreeTypeFont | None = None,
-    qr_dots: int | None = None,
+    qr: str, l1: str, l2: str, height: int, qr_dots: int | None = None
 ) -> np.ndarray:
     """Draw a sample label as a bilevel image for a tape printer.
 
@@ -32,8 +27,8 @@ def tape_label(
     code uses the largest size in `QR_SIZES` that fits, so its modules land
     on whole dots. Pass ``qr_dots`` to choose the dots per module instead:
     the code then keeps at least one module of quiet zone across the tape,
-    which may be too little where the label meets a dark surface. The text scales with ``height``, and the label's
-    length follows the longer text line.
+    which may be too little where the label meets a dark surface. The text
+    scales with ``height``, and the label's length follows the longer line.
 
     Returns:
         A 2-D ``bool`` array with ``height`` rows, where ``True`` is ink.
@@ -48,27 +43,43 @@ def tape_label(
     qr_size = code.shape[0]
     text_x = quiet + qr_size + quiet
 
-    if font is None:
-        font = default_font(max(1, round(height * TEXT_SIZE)))
+    font = default_font(max(1, round(height * TEXT_SIZE)))
     gap = round(height * 0.09)
-    l1_box = font.getbbox(l1)
-    l2_box = font.getbbox(l2)
-    l1_h = l1_box[3] - l1_box[1]
-    l2_h = l2_box[3] - l2_box[1]
-    text_w = max(l1_box[2] - l1_box[0], l2_box[2] - l2_box[0])
+    lines = [(text, font.getbbox(text)) for text in (l1, l2)]
+    text_w = max(right - left for _, (left, _, right, _) in lines)
+    text_h = sum(bottom - top for _, (_, top, _, bottom) in lines) + gap
 
     canvas = Image.new("L", (text_x + text_w + quiet, height), color=255)
     draw = ImageDraw.Draw(canvas)
     draw.fontmode = "1"  # no antialiasing, so every pixel is ink or not
-    y = (height - (l1_h + gap + l2_h)) // 2
-    draw.text((text_x - l1_box[0], y - l1_box[1]), l1, fill=0, font=font)
-    y += l1_h + gap
-    draw.text((text_x - l2_box[0], y - l2_box[1]), l2, fill=0, font=font)
+    y = (height - text_h) // 2
+    for text, (left, top, _, bottom) in lines:
+        draw.text((text_x - left, y - top), text, fill=0, font=font)
+        y += bottom - top + gap
 
     label = np.asarray(canvas) < 128
     top = (height - qr_size) // 2
     label[top : top + qr_size, quiet : quiet + qr_size] = code
     return label
+
+
+def center_on_tape(label: np.ndarray, printable_height: int) -> np.ndarray:
+    """Pad ``label`` with blank rows so it sits centered across the tape.
+
+    Printers put an image shorter than the tape's printable height at the top
+    of it, so a label drawn for narrower tape needs this to print centered.
+
+    Raises:
+        ValueError: ``label`` is taller than ``printable_height``.
+    """
+    spare = printable_height - label.shape[0]
+    if spare < 0:
+        raise ValueError(
+            f"a {label.shape[0]}-row label doesn't fit in {printable_height} rows"
+        )
+    if spare == 0:
+        return label
+    return np.pad(label, ((spare // 2, spare - spare // 2), (0, 0)))
 
 
 def _qr_code(data: str, height: int, dots: int | None) -> tuple[np.ndarray, int]:
@@ -82,21 +93,17 @@ def _qr_code(data: str, height: int, dots: int | None) -> tuple[np.ndarray, int]
     qr.make(fit=True)
     modules = np.array(qr.get_matrix(), dtype=bool)
     count = modules.shape[0]
+    sizes = QR_SIZES
     if dots is not None:
-        if (count + 2) * dots > height:
-            raise ValueError(
-                f"a {count}x{count} QR code at {dots} dots per module needs at "
-                f"least {(count + 2) * dots} dots across the tape; this tape has "
-                f"{height}"
-            )
-        # Along the tape, keep the zone the automatic sizes use at this size
+        # A chosen size keeps one module across, and the automatic zone along
         along = next((a for d, _, a in QR_SIZES if d == dots), 2)
-        return modules.repeat(dots, axis=0).repeat(dots, axis=1), along * dots
-    for size, across, along in QR_SIZES:
+        sizes = ((dots, 1, along),)
+    for size, across, along in sizes:
         if (count + 2 * across) * size <= height:
             return modules.repeat(size, axis=0).repeat(size, axis=1), along * size
-    smallest = min((count + 2 * across) * size for size, across, _ in QR_SIZES)
+    needed = min((count + 2 * across) * size for size, across, _ in sizes)
+    chosen = "" if dots is None else f" at {dots} dots per module"
     raise ValueError(
-        f"a {count}x{count} QR code needs at least {smallest} dots across the "
-        f"tape; this tape has {height}"
+        f"a {count}x{count} QR code{chosen} needs at least {needed} dots across "
+        f"the tape; this tape has {height}"
     )

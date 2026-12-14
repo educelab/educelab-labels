@@ -81,7 +81,9 @@ def main():
         "per sample, named by sample index, exactly as el-print-labels prints it",
     )
     _common.add_selection_options(parser)
-    _common.add_height_options(parser, " For --format tape only (default 112 dots).")
+    _common.add_height_options(
+        parser, f" For --format tape only (default {_common.DEFAULT_HEIGHT_DOTS} dots)."
+    )
     _common.add_qr_option(parser)
     args = parser.parse_args()
     if args.format != "tape" and (

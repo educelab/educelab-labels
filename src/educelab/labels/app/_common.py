@@ -89,20 +89,20 @@ def add_height_options(parser: argparse.ArgumentParser, help_suffix: str) -> Non
         "12 mm tape 84." + help_suffix,
     )
     height = group.add_mutually_exclusive_group()
-    height.add_argument("--height-dots", type=_positive(int), metavar="DOTS")
-    height.add_argument("--height-mm", type=_positive(float), metavar="MM")
-    height.add_argument("--height-in", type=_positive(float), metavar="IN")
+    height.add_argument("--height-dots", type=positive(int), metavar="DOTS")
+    height.add_argument("--height-mm", type=positive(float), metavar="MM")
+    height.add_argument("--height-in", type=positive(float), metavar="IN")
     resolution = group.add_mutually_exclusive_group()
     resolution.add_argument(
-        "--ppi", type=_positive(float), help=f"Dots per inch (default {DEFAULT_PPI:g})"
+        "--ppi", type=positive(float), help=f"Dots per inch (default {DEFAULT_PPI:g})"
     )
-    resolution.add_argument("--ppcm", type=_positive(float), help="Dots per cm")
+    resolution.add_argument("--ppcm", type=positive(float), help="Dots per cm")
 
 
 def add_qr_option(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--qr-dots",
-        type=_positive(int),
+        type=positive(int),
         metavar="DOTS",
         help="Printer dots per QR code module. By default, the largest size "
         "that keeps a safe blank border around the code. A larger size can "
@@ -145,7 +145,7 @@ def height_dots(args: argparse.Namespace, dots_per_inch: float) -> int | None:
 
 
 def draw_tape_labels(
-    rows: list[dict], height: int, qr_dots: int | None = None
+    rows: list[dict], height: int, qr_dots: int | None
 ) -> list[np.ndarray]:
     """Draw the tape label for each sample, as both el-gen-labels and el-print-labels do."""
     try:
@@ -163,7 +163,7 @@ def draw_tape_labels(
         sys.exit(f"Can't fit the label in {height} dots: {e}")
 
 
-def _positive(kind):
+def positive(kind):
     def parse(text: str):
         value = kind(text)
         if value <= 0:
